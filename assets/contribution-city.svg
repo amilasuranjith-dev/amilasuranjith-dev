@@ -196,7 +196,7 @@
       <g transform="translate(0 360)">
         <line x1="0" y1="0" x2="220" y2="0" stroke="#ff7f00" stroke-opacity="0.2" stroke-width="1"/>
         <text x="2" y="18" class="font-sans" font-size="10" font-weight="600" fill="#d1d5db">3D Isometric Skyline</text>
-        <text x="2" y="33" class="font-mono" font-size="9" fill="#9ca3af">Synced Dec 08, 2026 • Asia/Colombo</text>
+        <text x="2" y="33" class="font-mono" font-size="9" fill="#9ca3af">Synced Dec 09, 2026 • Asia/Colombo</text>
       </g>
     </g>
 
