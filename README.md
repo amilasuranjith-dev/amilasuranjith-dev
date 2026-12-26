@@ -12,7 +12,7 @@
 <h2 align="center" style="color: #FF7F00;">🚀 What I'm Up To</h2>
 
 - 💼 **Currently:** Software Engineer Intern at **Syigen (Pvt) Ltd** (since June 2026), building full stack and desktop applications.
-- 🔭 **Recently shipped:** A POS system for mid-level businesses built with **Tauri + React + Rust**, preceded by a competitive analysis of 10 existing global POS platforms to shape the MVP feature set.
+- 🔭 **Recently shipped:** **PayQ-POS v3.0.0** — an offline-first, multi-counter enterprise retail POS built with **Tauri v2 + Rust + React 19 + PostgreSQL**, featuring multi-batch FIFO/FEFO inventory, Sri Lankan VAT/SSCL & IRD invoicing, LAN TLS encryption, AES-256-GCM cloud backups, hardware-bound Ed25519 licensing, and 515+ automated tests.
 - 🌱 **Currently learning:** Solution engineering, scalable architecture patterns, and automation tooling.
 - 👯 **Looking to collaborate on:** Open source tools, workflow automation, and process tracking systems.
 - 🤝 **Looking for help with:** Turning early stage prototypes into production ready solutions.
