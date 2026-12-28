@@ -1,4 +1,8 @@
-"""Generate a watermark-free 3D Isometric Contribution City SVG for GitHub profile README."""
+"""Generate the self-hosted profile SVGs: header, 3D contribution city and streak strip.
+
+Standard library only. GitHub renders README SVGs through <img>, where web fonts never load,
+so every string is drawn from the glyph outlines in type_outlines.json instead of <text>.
+"""
 
 from __future__ import annotations
 
@@ -10,6 +14,7 @@ import time
 import urllib.error
 import urllib.request
 from pathlib import Path
+from xml.sax.saxutils import escape
 
 USERNAME = "amilasuranjith-dev"
 TIMEZONE = "Asia/Colombo"
@@ -18,33 +23,51 @@ STREAK_SVG_URL = (
     f"https://streak-stats.demolab.com/?user={USERNAME}"
     f"&theme=dark&hide_border=true&timezone=Asia%2FColombo"
 )
+OUTLINES_PATH = Path(__file__).resolve().parent / "type_outlines.json"
 ASSETS_DIR = Path(__file__).resolve().parent.parent / "assets"
+HEADER_PATH = ASSETS_DIR / "header.svg"
 OUTPUT_PATH = ASSETS_DIR / "contribution-city.svg"
 STREAK_DARK_PATH = ASSETS_DIR / "streak-dark.svg"
 STREAK_LIGHT_PATH = ASSETS_DIR / "streak-light.svg"
 
+# Design tokens taken from amilasuranjith.me
+SURFACE = "#050508"
+PANEL = "#08090d"
+HAIRLINE = "#22232a"
+CONTOUR = "#1b1b1f"
+ACCENT = "#ff6b00"
+CREAM = "#eae0cc"
+MUTED = "#9ca3af"
+
 STREAK_THEMES = {
-    "dark": {
-        "stroke": "#FF7F00",
-        "ring": "#FF7F00",
-        "fire": "#FFA500",
-        "curr_num": "#FEFEFE",
-        "side_num": "#FEFEFE",
-        "curr_label": "#FB8C00",
-        "side_label": "#FEFEFE",
-        "dates": "#9E9E9E",
-    },
+    "dark": {"panel": PANEL, "line": HAIRLINE, "number": CREAM, "accent": ACCENT, "muted": MUTED},
     "light": {
-        "stroke": "#FF7F00",
-        "ring": "#FF7F00",
-        "fire": "#FFA500",
-        "curr_num": "#FF7F00",
-        "side_num": "#FF7F00",
-        "curr_label": "#FF5C00",
-        "side_label": "#FF5C00",
-        "dates": "#555555",
+        "panel": "#ffffff",
+        "line": "#d9d9de",
+        "number": SURFACE,
+        "accent": "#e05c00",
+        "muted": "#52525b",
     },
 }
+
+# One-hue orange ramp as (top, left, right) faces per intensity tier; tier 0 is the empty day
+TIER_FACES = (
+    ("#1d1e25", "#16171c", "#101115"),
+    ("#7a3300", "#5c2600", "#421c00"),
+    ("#b84d00", "#8c3a00", "#632900"),
+    (ACCENT, "#c25100", "#8a3a00"),
+    ("#ffb27a", "#f08a42", "#b85e20"),
+)
+
+# Canvas layout
+CANVAS_W = 860
+HEADER_H = 300
+CITY_H = 616
+STREAK_H = 148
+MARGIN = 24
+CITY_SCALE = 1.3
+CITY_X = 56.4
+CITY_Y = 88.0
 
 # Isometric grid geometry matching the 53x7 3D contribution city layout
 ORIGIN_X = 67.8125
@@ -56,6 +79,172 @@ BASE_HEIGHT = 2.6
 MAX_HEIGHT = 74.18
 MIN_ACTIVE_HEIGHT = 5.24
 SCALE_Y = 1.15
+RIM_DEPTH = 6.0
+
+
+class Typesetter:
+    """Set text as vector outlines, emitting each glyph once in <defs>."""
+
+    faces = json.loads(OUTLINES_PATH.read_text(encoding="utf-8"))["faces"]
+
+    def __init__(self) -> None:
+        self.used: dict[str, str] = {}
+
+    def width(self, face: str, text: str, size: float, tracking: float = 0.0) -> float:
+        """Return the advance width in px, without tracking after the last glyph."""
+        return self._layout(face, text, tracking)[1] * size / 1000
+
+    def _layout(self, face: str, text: str, tracking: float) -> tuple[list[tuple[str, int]], float]:
+        glyphs, kern = self.faces[face]["glyphs"], self.faces[face]["kern"]
+        cursor, prev = 0.0, ""
+        placed: list[tuple[str, int]] = []
+        for char in text:
+            char = char if char in glyphs else " "
+            cursor += kern.get(prev + char, 0)
+            placed.append((char, round(cursor)))
+            cursor += glyphs[char][0] + tracking
+            prev = char
+        return placed, max(cursor - tracking, 0.0)
+
+    def text(
+        self,
+        face: str,
+        text: str,
+        x: float,
+        y: float,
+        size: float,
+        fill: str,
+        anchor: str = "start",
+        tracking: float = 0.0,
+    ) -> str:
+        """Render one line with its baseline at y. Tracking is in thousandths of an em."""
+        placed, units = self._layout(face, text, tracking)
+        scale = size / 1000
+        x -= units * scale * {"start": 0.0, "middle": 0.5, "end": 1.0}[anchor]
+        uses = []
+        for char, offset in placed:
+            outline = self.faces[face]["glyphs"][char][1]
+            if not outline:
+                continue
+            glyph_id = f"{face[0]}{ord(char)}"
+            self.used[glyph_id] = outline
+            uses.append(f'<use href="#{glyph_id}" x="{offset}"/>')
+        return (
+            f'<g data-text="{escape(text, {chr(34): "&quot;"})}" fill="{fill}" '
+            f'transform="translate({x:.2f} {y:.2f}) scale({scale:.5f})">{"".join(uses)}</g>'
+        )
+
+    def defs(self) -> str:
+        """Return glyph definitions for everything set so far."""
+        return "<defs>" + "".join(f'<path id="{k}" d="{v}"/>' for k, v in self.used.items()) + "</defs>"
+
+
+def panel(x: float, y: float, w: float, h: float, fill: str = PANEL, line: str = HAIRLINE) -> str:
+    """Square-cornered container with the portfolio's 1px hairline border."""
+    return (
+        f'<rect x="{x + 0.5}" y="{y + 0.5}" width="{w - 1}" height="{h - 1}" '
+        f'fill="{fill}" stroke="{line}"/>'
+    )
+
+
+def corner_tick(x: float, y: float, size: float = 16, color: str = ACCENT) -> str:
+    """Top-left accent bracket used on amilasuranjith.me cards."""
+    return f'<path d="M{x + 1} {y + size}V{y + 1}H{x + size}" fill="none" stroke="{color}" stroke-width="2"/>'
+
+
+def contour_lines(width: int, height: int, hills: list[tuple[float, ...]], levels: int = 13, cell: int = 20) -> str:
+    """Trace topographic contours of a smooth height field with marching squares.
+
+    Each hill is (center_x, center_y, radius_x, radius_y, angle_deg, weight) in canvas fractions
+    of the width, so the terrain is deterministic and identical on every run.
+    """
+    cols, rows = width // cell + 3, height // cell + 3
+
+    def elevation(px: float, py: float) -> float:
+        total = 0.10 * math.sin(px / 170 + py / 260) + 0.06 * math.sin(py / 95 - px / 310)
+        for cx, cy, rx, ry, angle, weight in hills:
+            dx, dy = px / width - cx, (py - cy * height) / width
+            cos_a, sin_a = math.cos(math.radians(angle)), math.sin(math.radians(angle))
+            u, v = (dx * cos_a + dy * sin_a) / rx, (dy * cos_a - dx * sin_a) / ry
+            total += weight * math.exp(-(u * u + v * v))
+        return total
+
+    grid = [[elevation((c - 1) * cell, (r - 1) * cell) for c in range(cols)] for r in range(rows)]
+    low, high = min(map(min, grid)), max(map(max, grid))
+    paths: list[str] = []
+
+    for step in range(1, levels + 1):
+        level = low + (high - low) * step / (levels + 1)
+        links: dict[tuple, list[tuple]] = {}
+        points: dict[tuple, tuple[float, float]] = {}
+
+        def crossing(r0: int, c0: int, r1: int, c1: int) -> tuple | None:
+            a, b = grid[r0][c0], grid[r1][c1]
+            if (a > level) == (b > level):
+                return None
+            t = (level - a) / (b - a)
+            key = (r0, c0, r1, c1)
+            points[key] = ((c0 - 1 + (c1 - c0) * t) * cell, (r0 - 1 + (r1 - r0) * t) * cell)
+            return key
+
+        for r in range(rows - 1):
+            for c in range(cols - 1):
+                edges = (
+                    crossing(r, c, r, c + 1),
+                    crossing(r, c + 1, r + 1, c + 1),
+                    crossing(r + 1, c, r + 1, c + 1),
+                    crossing(r, c, r + 1, c),
+                )
+                hits = [e for e in edges if e]
+                for a, b in zip(hits[::2], hits[1::2]):
+                    links.setdefault(a, []).append(b)
+                    links.setdefault(b, []).append(a)
+
+        # Open lines start at the canvas edge; whatever is left afterwards is a closed loop
+        starts = [k for k, v in links.items() if len(v) == 1] + list(links)
+        seen: set[tuple] = set()
+        for start in starts:
+            if start in seen:
+                continue
+            chain, node = [], start
+            while node is not None:
+                seen.add(node)
+                chain.append(points[node])
+                node = next((n for n in links[node] if n not in seen), None)
+            if len(chain) < 5:
+                continue
+            closed = len(links[start]) == 2
+            paths.append(smooth_path(chain, closed))
+
+    return f'<path d="{"".join(paths)}" fill="none" stroke="{CONTOUR}" stroke-width="1.1"/>'
+
+
+def smooth_path(points: list[tuple[float, float]], closed: bool) -> str:
+    """Convert a polyline to a quadratic B-spline path that passes through segment midpoints."""
+
+    def fmt(x: float, y: float) -> str:
+        return f"{x:.1f} {y:.1f}"
+
+    def mid(a: tuple[float, float], b: tuple[float, float]) -> str:
+        return fmt((a[0] + b[0]) / 2, (a[1] + b[1]) / 2)
+
+    if closed:
+        ring = points + points[:1]
+        body = "".join(f"Q{fmt(*b)} {mid(b, c)}" for b, c in zip(ring[1:], ring[2:] + ring[1:2]))
+        return f"M{mid(ring[0], ring[1])}{body}Z"
+    body = "".join(f"Q{fmt(*b)} {mid(b, c)}" for b, c in zip(points[1:], points[2:]))
+    return f"M{fmt(*points[0])}{body}L{fmt(*points[-1])}"
+
+
+def svg_document(width: int, height: int, title: str, desc: str, body: str) -> str:
+    """Wrap markup in an accessible standalone SVG document."""
+    return (
+        '<?xml version="1.0" encoding="UTF-8"?>\n'
+        f'<svg xmlns="http://www.w3.org/2000/svg" width="{width}" height="{height}" '
+        f'viewBox="0 0 {width} {height}" role="img" aria-labelledby="title desc">\n'
+        f'<title id="title">{escape(title)}</title>\n<desc id="desc">{escape(desc)}</desc>\n'
+        f"{body}\n</svg>\n"
+    )
 
 
 def fetch_text(url: str, timeout: int = 15) -> str:
@@ -200,13 +389,6 @@ def fetch_streak_stats(
     )
 
 
-def format_compact_count(value: int) -> str:
-    """Format counts cleanly (e.g. 1230 -> '1.2K' or '1,230')."""
-    if value >= 1000:
-        return f"{value / 1000:.1f}K"
-    return str(value)
-
-
 def format_short_date(iso_date: str) -> str:
     """Convert YYYY-MM-DD into a compact display label like 'Aug 26'."""
     parsed = dt.date.fromisoformat(iso_date)
@@ -307,7 +489,7 @@ def build_cubes_svg(contributions: list[dict], max_count: int) -> tuple[str, tup
                 f"</g>"
             )
 
-    # Isometric cyber-deck platform corner coordinates (with slight outer padding)
+    # Isometric platform corner coordinates (with slight outer padding)
     pad = 0.55
     c0, c1 = -pad, max_col + pad
     r0, r1 = -pad, 6 + pad
@@ -323,6 +505,35 @@ def build_cubes_svg(contributions: list[dict], max_count: int) -> tuple[str, tup
     left_pt = corner_point(c0, r1, 0.0, BASE_HEIGHT * SCALE_Y)
 
     return "".join(cubes_markup), (top_pt, right_pt, bottom_pt, left_pt)
+
+
+def generate_header_svg() -> str:
+    """Render the profile title banner."""
+    type_ = Typesetter()
+    center = CANVAS_W / 2
+    text = "".join(
+        (
+            type_.text(
+                "label", "FULL-STACK & AI ENGINEERING — PANADURA, SRI LANKA", center, 62, 12.5, MUTED, "middle", 200
+            ),
+            type_.text("display", "I’M AMILA", center, 157, 104, CREAM, "middle", -28),
+            type_.text("serif", "SURANJITH", center, 245, 106, ACCENT, "middle", -4),
+        )
+    )
+    hills = [(0.21, 0.58, 0.25, 0.15, -24, 1.0), (0.80, 0.34, 0.27, 0.12, -52, 0.95)]
+    body = "\n".join(
+        (
+            type_.defs(),
+            panel(0, 0, CANVAS_W, HEADER_H, SURFACE),
+            f'<svg x="1" y="1" width="{CANVAS_W - 2}" height="{HEADER_H - 2}">'
+            f"{contour_lines(CANVAS_W, HEADER_H, hills)}</svg>",
+            corner_tick(0, 0),
+            text,
+        )
+    )
+    return svg_document(
+        CANVAS_W, HEADER_H, "I'm Amila Suranjith", "Full-stack and AI engineering. Panadura, Sri Lanka.", body
+    )
 
 
 def generate_svg(
@@ -344,238 +555,112 @@ def generate_svg(
     busiest_count = int(busiest_day.get("count", 0))
     busiest_date = format_short_date(busiest_day["date"])
 
-    # Date window label
-    start_label = format_short_year_date(contributions[0]["date"])
-    end_label = format_short_year_date(contributions[-1]["date"])
+    window_label = (
+        f"{format_short_year_date(contributions[0]['date'])} – {format_short_year_date(contributions[-1]['date'])}"
+    )
     updated_stamp = dt.datetime.now(dt.timezone(dt.timedelta(hours=5, minutes=30))).strftime("%b %d, %Y")
 
     cubes_svg, (top_pt, right_pt, bottom_pt, left_pt) = build_cubes_svg(contributions, busiest_count)
 
-    # Cyber-deck platform polygon points + 5px isometric thickness rim
-    deck_pts = f"{top_pt[0]},{top_pt[1]} {right_pt[0]},{right_pt[1]} {bottom_pt[0]},{bottom_pt[1]} {left_pt[0]},{left_pt[1]}"
-    rim_left_pts = (
-        f"{left_pt[0]},{left_pt[1]} {bottom_pt[0]},{bottom_pt[1]} "
-        f"{bottom_pt[0]},{round(bottom_pt[1] + 6.0, 2)} {left_pt[0]},{round(left_pt[1] + 6.0, 2)}"
+    def polygon(points: list[tuple[float, float]], fill: str) -> str:
+        coords = " ".join(f"{px:.2f},{py:.2f}" for px, py in points)
+        return f'<polygon points="{coords}" fill="{fill}" stroke="{HAIRLINE}" stroke-width="0.8"/>'
+
+    def lowered(point: tuple[float, float]) -> tuple[float, float]:
+        return point[0], point[1] + RIM_DEPTH
+
+    platform = (
+        polygon([left_pt, bottom_pt, lowered(bottom_pt), lowered(left_pt)], "#0f1015")
+        + polygon([bottom_pt, right_pt, lowered(right_pt), lowered(bottom_pt)], "#0b0c10")
+        + polygon([top_pt, right_pt, bottom_pt, left_pt], PANEL)
     )
-    rim_right_pts = (
-        f"{bottom_pt[0]},{bottom_pt[1]} {right_pt[0]},{right_pt[1]} "
-        f"{right_pt[0]},{round(right_pt[1] + 6.0, 2)} {bottom_pt[0]},{round(bottom_pt[1] + 6.0, 2)}"
+
+    type_ = Typesetter()
+    right = CANVAS_W - MARGIN
+
+    # Headline: the year total and its caption share one 330px measure, right-aligned over the
+    # empty corner behind the skyline (sized to clear even maximum-height columns)
+    measure = 330
+    total_text = f"{year_total:,}"
+    total_size = min(130.0, 130.0 * measure / type_.width("display", total_text, 130, -40))
+    caption_size = 42 * measure / type_.width("serif", "CONTRIBUTIONS", 42)
+    headline = "".join(
+        (
+            type_.text("label", "LAST 365 DAYS", right - measure, 42, 11.5, ACCENT, tracking=160),
+            type_.text("label", window_label, right, 42, 11.5, MUTED, "end", 30),
+            type_.text("display", total_text, right, 147, total_size, CREAM, "end", -40),
+            type_.text("serif", "CONTRIBUTIONS", right, 203, caption_size, ACCENT, "end"),
+        )
     )
 
-    year_compact = format_compact_count(year_total)
-    year_exact = f"{year_total:,}"
-    all_time_exact = f"{all_time_total:,}"
+    # Intensity legend and all-time total
+    legend_w, legend_h, legend_y = 246, 44, 217
+    legend_x = right - legend_w
+    split_x = legend_x + 152
+    swatches = "".join(
+        f'<rect x="{legend_x + 45 + i * 13}" y="{legend_y + 17}" width="10" height="10" fill="{faces[0]}"/>'
+        for i, faces in enumerate(TIER_FACES)
+    )
+    legend = "".join(
+        (
+            panel(legend_x, legend_y, legend_w, legend_h),
+            f'<path d="M{split_x + 0.5} {legend_y}v{legend_h}" stroke="{HAIRLINE}"/>',
+            type_.text("label", "Less", legend_x + 14, legend_y + 26, 11.5, MUTED),
+            swatches,
+            type_.text("label", "More", legend_x + 115, legend_y + 26, 11.5, MUTED),
+            type_.text("display", f"{all_time_total:,}", split_x + 47, legend_y + 21, 15, CREAM, "middle"),
+            type_.text("label", "all time", split_x + 47, legend_y + 35, 10.5, MUTED, "middle"),
+        )
+    )
 
-    return f'''<?xml version="1.0" encoding="UTF-8"?>
-<svg xmlns="http://www.w3.org/2000/svg" width="860" height="440" viewBox="0 0 860 440" role="img" aria-label="Amila Suranjith 3D Contribution City">
-  <defs>
-    <linearGradient id="bg-grad" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0%" stop-color="#07070b"/>
-      <stop offset="52%" stop-color="#140d08"/>
-      <stop offset="100%" stop-color="#09080f"/>
-    </linearGradient>
+    # 2x2 stat grid in the empty corner in front of the skyline
+    cell_w, cell_h, grid_y = 160, 84, 404
+    stats = (
+        ("ACTIVE DAYS", "display", str(active_days), CREAM, f"{consistency_pct}% of the year"),
+        ("BUSIEST DAY", "display", str(busiest_count), CREAM, f"{busiest_date} peak"),
+        ("CURRENT STREAK", "serif", str(current_streak), ACCENT, f"Longest {longest_streak} days"),
+        ("DAILY INTENSITY", "display", f"{active_avg:.1f}", CREAM, "avg per active day"),
+    )
+    cells = [
+        type_.text("label", "CONTRIBUTION CITY", MARGIN, 392, 11.5, ACCENT, tracking=160),
+        type_.text("label", f"@{USERNAME}", MARGIN + 2 * cell_w, 392, 11.5, MUTED, "end"),
+        panel(MARGIN, grid_y, 2 * cell_w, 2 * cell_h),
+        f'<path d="M{MARGIN + cell_w}.5 {grid_y}v{2 * cell_h}M{MARGIN} {grid_y + cell_h}.5h{2 * cell_w}" '
+        f'stroke="{HAIRLINE}"/>',
+        corner_tick(MARGIN, grid_y, 14),
+    ]
+    for i, (label, face, value, color, note) in enumerate(stats):
+        x, y = MARGIN + 16 + (i % 2) * cell_w, grid_y + (i // 2) * cell_h
+        cells.append(type_.text("label", label, x, y + 24, 10.5, MUTED, tracking=90))
+        cells.append(type_.text(face, value, x, y + 55, 34, color, tracking=-20))
+        cells.append(type_.text("label", note, x, y + 72, 11.5, MUTED))
+    footer = type_.text("label", f"Synced {updated_stamp} · {TIMEZONE}", MARGIN, 594, 11, MUTED)
 
-    <linearGradient id="card-grad" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0%" stop-color="#1b1512" stop-opacity="0.88"/>
-      <stop offset="100%" stop-color="#0d0b10" stop-opacity="0.92"/>
-    </linearGradient>
-
-    <linearGradient id="hero-grad" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0%" stop-color="#221409" stop-opacity="0.94"/>
-      <stop offset="100%" stop-color="#110d0c" stop-opacity="0.96"/>
-    </linearGradient>
-
-    <linearGradient id="accent-text" x1="0" y1="0" x2="1" y2="0">
-      <stop offset="0%" stop-color="#fef3c7"/>
-      <stop offset="45%" stop-color="#ffa500"/>
-      <stop offset="100%" stop-color="#ff6b00"/>
-    </linearGradient>
-
-    <linearGradient id="accent-bar" x1="0" y1="0" x2="1" y2="0">
-      <stop offset="0%" stop-color="#ff6b00"/>
-      <stop offset="60%" stop-color="#ffa500"/>
-      <stop offset="100%" stop-color="#fbbf24"/>
-    </linearGradient>
-
-    <linearGradient id="border-glow" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0%" stop-color="#ff7f00" stop-opacity="0.72"/>
-      <stop offset="50%" stop-color="#ffa500" stop-opacity="0.28"/>
-      <stop offset="100%" stop-color="#d97706" stop-opacity="0.65"/>
-    </linearGradient>
-
-    <linearGradient id="deck-surface" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0%" stop-color="#191417" stop-opacity="0.95"/>
-      <stop offset="100%" stop-color="#0e0c12" stop-opacity="0.98"/>
-    </linearGradient>
-
-    <radialGradient id="orb-orange" cx="50%" cy="50%" r="50%">
-      <stop offset="0%" stop-color="#ff7f00" stop-opacity="0.34"/>
-      <stop offset="60%" stop-color="#ff7f00" stop-opacity="0.09"/>
-      <stop offset="100%" stop-color="#ff7f00" stop-opacity="0"/>
-    </radialGradient>
-
-    <radialGradient id="orb-gold" cx="50%" cy="50%" r="50%">
-      <stop offset="0%" stop-color="#fbbf24" stop-opacity="0.24"/>
-      <stop offset="60%" stop-color="#f59e0b" stop-opacity="0.06"/>
-      <stop offset="100%" stop-color="#f59e0b" stop-opacity="0"/>
-    </radialGradient>
-
-    <pattern id="dot-grid" width="24" height="24" patternUnits="userSpaceOnUse">
-      <circle cx="2" cy="2" r="0.85" fill="#ff9f43" fill-opacity="0.11"/>
-    </pattern>
-
-    <clipPath id="canvas-clip">
-      <rect x="0" y="0" width="860" height="440" rx="20"/>
-    </clipPath>
-  </defs>
-
-  <style>
-    @import url('https://fonts.googleapis.com/css2?family=Outfit:wght@600;800&amp;family=Space+Grotesk:wght@500;700&amp;family=Karla:wght@400;600&amp;display=swap');
-    .font-sans {{ font-family: "Outfit", "Space Grotesk", "Karla", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }}
-    .font-mono {{ font-family: "Space Grotesk", "Karla", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }}
-
-    .pulse-dot {{ animation: pulse 2.4s ease-in-out infinite; transform-origin: center; }}
-    .orb-float {{ animation: floatOrb 11s ease-in-out infinite; }}
-    .orb-float-slow {{ animation: floatOrb 15s ease-in-out infinite reverse; }}
-    .panel-in {{ animation: fadeSlide 0.65s ease-out both; }}
-    @keyframes pulse {{
-      0%, 100% {{ opacity: 1; }}
-      50% {{ opacity: 0.4; }}
-    }}
-    @keyframes floatOrb {{
-      0%, 100% {{ transform: translate(0px, 0px); }}
-      50% {{ transform: translate(18px, -12px); }}
-    }}
-    @keyframes fadeSlide {{
-      from {{ opacity: 0; }}
-      to {{ opacity: 1; }}
-    }}
-
-    /* 5-tier Cyber-Orange and Gold isometric shading */
-    .c-top-0   {{ fill: #2b262d; }}
-    .c-left-0  {{ fill: #201c22; }}
-    .c-right-0 {{ fill: #171419; }}
-
-    .c-top-1   {{ fill: #9a3412; }}
-    .c-left-1  {{ fill: #7c2d12; }}
-    .c-right-1 {{ fill: #5c1f0c; }}
-
-    .c-top-2   {{ fill: #ea580c; }}
-    .c-left-2  {{ fill: #c2410c; }}
-    .c-right-2 {{ fill: #9a3412; }}
-
-    .c-top-3   {{ fill: #ff7f00; }}
-    .c-left-3  {{ fill: #d96b00; }}
-    .c-right-3 {{ fill: #b35600; }}
-
-    .c-top-4   {{ fill: #fbbf24; }}
-    .c-left-4  {{ fill: #f59e0b; }}
-    .c-right-4 {{ fill: #d97706; }}
-  </style>
-
-  <g clip-path="url(#canvas-clip)">
-    <!-- Canvas Background & Ambient Glow -->
-    <rect width="860" height="440" fill="url(#bg-grad)"/>
-    <rect width="860" height="440" fill="url(#dot-grid)"/>
-    <circle cx="620" cy="240" r="280" fill="url(#orb-orange)" class="orb-float"/>
-    <circle cx="150" cy="95" r="210" fill="url(#orb-gold)" class="orb-float-slow"/>
-    <circle cx="770" cy="90" r="160" fill="url(#orb-orange)" class="orb-float-slow"/>
-
-    <!-- Top-Right Telemetry & Intensity Scale HUD -->
-    <g class="panel-in" transform="translate(590 22)">
-      <rect x="0" y="0" width="246" height="66" rx="12" fill="url(#card-grad)" stroke="#ff7f00" stroke-opacity="0.28" stroke-width="1"/>
-      <circle cx="15" cy="20" r="3.5" fill="#ff7f00" class="pulse-dot"/>
-      <text x="25" y="23.5" class="font-mono" font-size="9.5" font-weight="700" letter-spacing="1.2" fill="#fcd34d">LIVE TELEMETRY</text>
-      <text x="233" y="23.5" text-anchor="end" class="font-mono" font-size="8.5" fill="#9ca3af">{start_label} - {end_label}</text>
-
-      <text x="14" y="48" class="font-mono" font-size="8.5" font-weight="600" letter-spacing="0.6" fill="#9ca3af">LESS</text>
-      <rect x="44" y="39.5" width="12" height="10" rx="2.5" fill="#2b262d" stroke="#ffffff" stroke-opacity="0.1"/>
-      <rect x="59" y="39.5" width="12" height="10" rx="2.5" fill="#9a3412"/>
-      <rect x="74" y="39.5" width="12" height="10" rx="2.5" fill="#ea580c"/>
-      <rect x="89" y="39.5" width="12" height="10" rx="2.5" fill="#ff7f00"/>
-      <rect x="104" y="39.5" width="12" height="10" rx="2.5" fill="#fbbf24"/>
-      <text x="122" y="48" class="font-mono" font-size="8.5" font-weight="600" letter-spacing="0.6" fill="#fcd34d">MORE</text>
-      <text x="233" y="48" text-anchor="end" class="font-mono" font-size="9" fill="#fb923c">{all_time_exact} total</text>
-    </g>
-
-    <!-- 3D Isometric Contribution City Visualization (Same 53x7 Data Grid) -->
-    <g transform="translate(252 42)">
-      <!-- Isometric Cyber-Deck Platform -->
-      <polygon points="{rim_left_pts}" fill="#1a120d" stroke="#ff7f00" stroke-opacity="0.25" stroke-width="0.7"/>
-      <polygon points="{rim_right_pts}" fill="#120c09" stroke="#ff7f00" stroke-opacity="0.2" stroke-width="0.7"/>
-      <polygon points="{deck_pts}" fill="url(#deck-surface)" stroke="#ff7f00" stroke-opacity="0.38" stroke-width="1"/>
-      <!-- 3D Contribution Cubes -->
-      <g>{cubes_svg}</g>
-    </g>
-
-    <!-- Left Bento Dashboard Panel -->
-    <g class="panel-in" transform="translate(24 22)">
-      <!-- Header Pill -->
-      <rect x="0" y="0" width="220" height="44" rx="12" fill="url(#card-grad)" stroke="#ff7f00" stroke-opacity="0.32" stroke-width="1"/>
-      <circle cx="17" cy="22" r="4" fill="#ff7f00" class="pulse-dot"/>
-      <text x="29" y="19" class="font-mono" font-size="10.5" font-weight="700" letter-spacing="1.6" fill="#ffa500">CONTRIBUTION CITY</text>
-      <text x="29" y="34" class="font-mono" font-size="10" fill="#9ca3af">@{USERNAME}</text>
-
-      <!-- Hero Metric Card -->
-      <g transform="translate(0 54)">
-        <rect x="0" y="0" width="220" height="104" rx="14" fill="url(#hero-grad)" stroke="#ff7f00" stroke-opacity="0.42" stroke-width="1"/>
-        <rect x="14" y="14" width="4" height="76" rx="2" fill="url(#accent-bar)"/>
-        <text x="28" y="30" class="font-mono" font-size="9.5" font-weight="700" letter-spacing="1.3" fill="#fb923c">LAST 365 DAYS</text>
-        <text x="28" y="67" class="font-sans" font-size="34" font-weight="800" fill="url(#accent-text)">{year_compact}</text>
-        <rect x="138" y="44" width="68" height="22" rx="6" fill="#ff7f00" fill-opacity="0.14" stroke="#ff7f00" stroke-opacity="0.35"/>
-        <text x="172" y="58.5" text-anchor="middle" class="font-mono" font-size="10.5" font-weight="700" fill="#fed7aa">{year_exact}</text>
-        <text x="28" y="88" class="font-sans" font-size="11.5" font-weight="500" fill="#d1d5db">verified contributions</text>
-      </g>
-
-      <!-- 2x2 Bento Stat Grid -->
-      <!-- Card 1: Active Days -->
-      <g transform="translate(0 168)">
-        <rect x="0" y="0" width="105" height="84" rx="12" fill="url(#card-grad)" stroke="#ffffff" stroke-opacity="0.09" stroke-width="1"/>
-        <text x="12" y="21" class="font-mono" font-size="9" font-weight="700" letter-spacing="0.9" fill="#9ca3af">ACTIVE DAYS</text>
-        <text x="12" y="51" class="font-sans" font-size="24" font-weight="800" fill="#fef3c7">{active_days}</text>
-        <text x="12" y="70" class="font-mono" font-size="9.5" fill="#fb923c">{consistency_pct}% of year</text>
-      </g>
-
-      <!-- Card 2: Busiest Day -->
-      <g transform="translate(115 168)">
-        <rect x="0" y="0" width="105" height="84" rx="12" fill="url(#card-grad)" stroke="#ffffff" stroke-opacity="0.09" stroke-width="1"/>
-        <text x="12" y="21" class="font-mono" font-size="9" font-weight="700" letter-spacing="0.9" fill="#9ca3af">BUSIEST DAY</text>
-        <text x="12" y="51" class="font-sans" font-size="24" font-weight="800" fill="#fbbf24">{busiest_count}</text>
-        <text x="12" y="70" class="font-mono" font-size="9.5" fill="#fcd34d">{busiest_date} peak</text>
-      </g>
-
-      <!-- Card 3: Current Streak -->
-      <g transform="translate(0 262)">
-        <rect x="0" y="0" width="105" height="84" rx="12" fill="url(#card-grad)" stroke="#ff7f00" stroke-opacity="0.32" stroke-width="1"/>
-        <text x="12" y="21" class="font-mono" font-size="9" font-weight="700" letter-spacing="0.9" fill="#fb923c">STREAK</text>
-        <text x="12" y="51" class="font-sans" font-size="24" font-weight="800" fill="#ff9f43">{current_streak}d</text>
-        <text x="12" y="70" class="font-mono" font-size="9.5" fill="#9ca3af">Best: {longest_streak}d</text>
-      </g>
-
-      <!-- Card 4: Daily Intensity -->
-      <g transform="translate(115 262)">
-        <rect x="0" y="0" width="105" height="84" rx="12" fill="url(#card-grad)" stroke="#ffffff" stroke-opacity="0.09" stroke-width="1"/>
-        <text x="12" y="21" class="font-mono" font-size="9" font-weight="700" letter-spacing="0.9" fill="#9ca3af">INTENSITY</text>
-        <text x="12" y="51" class="font-sans" font-size="24" font-weight="800" fill="#fed7aa">{active_avg}</text>
-        <text x="12" y="70" class="font-mono" font-size="9.5" fill="#9ca3af">Avg / active day</text>
-      </g>
-
-      <!-- Footer Metadata -->
-      <g transform="translate(0 360)">
-        <line x1="0" y1="0" x2="220" y2="0" stroke="#ff7f00" stroke-opacity="0.2" stroke-width="1"/>
-        <text x="2" y="18" class="font-sans" font-size="10" font-weight="600" fill="#d1d5db">3D Isometric Skyline</text>
-        <text x="2" y="33" class="font-mono" font-size="9" fill="#9ca3af">Synced {updated_stamp} • {TIMEZONE}</text>
-      </g>
-    </g>
-
-    <!-- Bottom-Right Micro Credit -->
-    <text x="838" y="424" text-anchor="end" class="font-mono" font-size="9" fill="#9ca3af" fill-opacity="0.55">github.com/{USERNAME} • self-hosted svg</text>
-
-    <!-- Outer Frame Border -->
-    <rect x="0.75" y="0.75" width="858.5" height="438.5" rx="19.5" fill="none" stroke="url(#border-glow)" stroke-width="1.5"/>
-  </g>
-</svg>
-'''
+    faces_css = "".join(
+        f".c-top-{i}{{fill:{top}}}.c-left-{i}{{fill:{left}}}.c-right-{i}{{fill:{side}}}"
+        for i, (top, left, side) in enumerate(TIER_FACES)
+    )
+    hills = [(0.16, 0.74, 0.30, 0.20, -28, 1.0), (0.80, 0.24, 0.32, 0.17, -40, 0.95)]
+    body = "\n".join(
+        (
+            f"<style>{faces_css}</style>",
+            type_.defs(),
+            panel(0, 0, CANVAS_W, CITY_H, SURFACE),
+            f'<svg x="1" y="1" width="{CANVAS_W - 2}" height="{CITY_H - 2}">'
+            f"{contour_lines(CANVAS_W, CITY_H, hills, levels=15)}</svg>",
+            corner_tick(0, 0),
+            f'<g id="city" transform="translate({CITY_X} {CITY_Y}) scale({CITY_SCALE})">{platform}{cubes_svg}</g>',
+            f'<g id="headline">{headline}</g>',
+            f'<g id="legend">{legend}</g>',
+            f'<g id="stats">{"".join(cells)}{footer}</g>',
+        )
+    )
+    desc = (
+        f"{year_total:,} contributions in the last 365 days ({window_label}), {all_time_total:,} all time. "
+        f"{active_days} active days, busiest day {busiest_count} on {busiest_date}, current streak "
+        f"{current_streak} days, longest {longest_streak} days, {active_avg:.1f} per active day."
+    )
+    return svg_document(CANVAS_W, CITY_H, "Amila Suranjith's contribution city", desc, body)
 
 
 def generate_streak_svg(
@@ -587,100 +672,34 @@ def generate_streak_svg(
     longest_range: str,
     theme: str = "dark",
 ) -> str:
-    """Render a transparent GitHub Streak card SVG matching the chosen theme palette."""
+    """Render the three-cell streak strip for the chosen theme."""
     palette = STREAK_THEMES[theme]
-    total_str = f"{all_time_total:,}"
-    return f"""<?xml version="1.0" encoding="UTF-8"?>
-<svg xmlns="http://www.w3.org/2000/svg" style="isolation: isolate" viewBox="0 0 495 195" width="495px" height="195px" direction="ltr" role="img" aria-label="GitHub Streak ({theme})">
-  <style>
-    @keyframes currstreak {{
-      0% {{ font-size: 3px; opacity: 0.2; }}
-      80% {{ font-size: 34px; opacity: 1; }}
-      100% {{ font-size: 28px; opacity: 1; }}
-    }}
-    @keyframes fadein {{
-      0% {{ opacity: 0; }}
-      100% {{ opacity: 1; }}
-    }}
-  </style>
-  <defs>
-    <clipPath id="outer_rectangle">
-      <rect width="495" height="195" rx="4.5"/>
-    </clipPath>
-    <mask id="mask_out_ring_behind_fire">
-      <rect width="495" height="195" fill="white"/>
-      <ellipse id="mask-ellipse" cx="247.5" cy="32" rx="13" ry="18" fill="black"/>
-    </mask>
-  </defs>
-  <g clip-path="url(#outer_rectangle)">
-    <g style="isolation: isolate">
-      <rect stroke="#000000" stroke-opacity="0" fill="#000000" fill-opacity="0" rx="4.5" x="0.5" y="0.5" width="494" height="194"/>
-    </g>
-    <g style="isolation: isolate">
-      <line x1="165" y1="28" x2="165" y2="170" vector-effect="non-scaling-stroke" stroke-width="1" stroke="{palette['stroke']}" stroke-linejoin="miter" stroke-linecap="square" stroke-miterlimit="3"/>
-      <line x1="330" y1="28" x2="330" y2="170" vector-effect="non-scaling-stroke" stroke-width="1" stroke="{palette['stroke']}" stroke-linejoin="miter" stroke-linecap="square" stroke-miterlimit="3"/>
-    </g>
-    <g style="isolation: isolate">
-      <g transform="translate(82.5, 48)">
-        <text x="0" y="32" stroke-width="0" text-anchor="middle" fill="{palette['side_num']}" stroke="none" font-family='"Segoe UI", Ubuntu, sans-serif' font-weight="700" font-size="28px" font-style="normal" style="opacity: 0; animation: fadein 0.5s linear forwards 0.6s">
-          {total_str}
-        </text>
-      </g>
-      <g transform="translate(82.5, 84)">
-        <text x="0" y="32" stroke-width="0" text-anchor="middle" fill="{palette['side_label']}" stroke="none" font-family='"Segoe UI", Ubuntu, sans-serif' font-weight="400" font-size="14px" font-style="normal" style="opacity: 0; animation: fadein 0.5s linear forwards 0.7s">
-          Total Contributions
-        </text>
-      </g>
-      <g transform="translate(82.5, 114)">
-        <text x="0" y="32" stroke-width="0" text-anchor="middle" fill="{palette['dates']}" stroke="none" font-family='"Segoe UI", Ubuntu, sans-serif' font-weight="400" font-size="12px" font-style="normal" style="opacity: 0; animation: fadein 0.5s linear forwards 0.8s">
-          {total_range}
-        </text>
-      </g>
-    </g>
-    <g style="isolation: isolate">
-      <g transform="translate(247.5, 108)">
-        <text x="0" y="32" stroke-width="0" text-anchor="middle" fill="{palette['curr_label']}" stroke="none" font-family='"Segoe UI", Ubuntu, sans-serif' font-weight="700" font-size="14px" font-style="normal" style="opacity: 0; animation: fadein 0.5s linear forwards 0.9s">
-          Current Streak
-        </text>
-      </g>
-      <g transform="translate(247.5, 145)">
-        <text x="0" y="21" stroke-width="0" text-anchor="middle" fill="{palette['dates']}" stroke="none" font-family='"Segoe UI", Ubuntu, sans-serif' font-weight="400" font-size="12px" font-style="normal" style="opacity: 0; animation: fadein 0.5s linear forwards 0.9s">
-          {current_range}
-        </text>
-      </g>
-      <g mask="url(#mask_out_ring_behind_fire)">
-        <circle cx="247.5" cy="71" r="40" fill="none" stroke="{palette['ring']}" stroke-width="5" style="opacity: 0; animation: fadein 0.5s linear forwards 0.4s"/>
-      </g>
-      <g transform="translate(247.5, 19.5)" stroke-opacity="0" style="opacity: 0; animation: fadein 0.5s linear forwards 0.6s">
-        <path d="M -12 -0.5 L 15 -0.5 L 15 23.5 L -12 23.5 L -12 -0.5 Z" fill="none"/>
-        <path d="M 1.5 0.67 C 1.5 0.67 2.24 3.32 2.24 5.47 C 2.24 7.53 0.89 9.2 -1.17 9.2 C -3.23 9.2 -4.79 7.53 -4.79 5.47 L -4.76 5.11 C -6.78 7.51 -8 10.62 -8 13.99 C -8 18.41 -4.42 22 0 22 C 4.42 22 8 18.41 8 13.99 C 8 8.6 5.41 3.79 1.5 0.67 Z M -0.29 19 C -2.07 19 -3.51 17.6 -3.51 15.86 C -3.51 14.24 -2.46 13.1 -0.7 12.74 C 1.07 12.38 2.9 11.53 3.92 10.16 C 4.31 11.45 4.51 12.81 4.51 14.2 C 4.51 16.85 2.36 19 -0.29 19 Z" fill="{palette['fire']}" stroke-opacity="0"/>
-      </g>
-      <g transform="translate(247.5, 48)">
-        <text x="0" y="32" stroke-width="0" text-anchor="middle" fill="{palette['curr_num']}" stroke="none" font-family='"Segoe UI", Ubuntu, sans-serif' font-weight="700" font-size="28px" font-style="normal" style="animation: currstreak 0.6s linear forwards">
-          {current_streak}
-        </text>
-      </g>
-    </g>
-    <g style="isolation: isolate">
-      <g transform="translate(412.5, 48)">
-        <text x="0" y="32" stroke-width="0" text-anchor="middle" fill="{palette['side_num']}" stroke="none" font-family='"Segoe UI", Ubuntu, sans-serif' font-weight="700" font-size="28px" font-style="normal" style="opacity: 0; animation: fadein 0.5s linear forwards 1.2s">
-          {longest_streak}
-        </text>
-      </g>
-      <g transform="translate(412.5, 84)">
-        <text x="0" y="32" stroke-width="0" text-anchor="middle" fill="{palette['side_label']}" stroke="none" font-family='"Segoe UI", Ubuntu, sans-serif' font-weight="400" font-size="14px" font-style="normal" style="opacity: 0; animation: fadein 0.5s linear forwards 1.3s">
-          Longest Streak
-        </text>
-      </g>
-      <g transform="translate(412.5, 114)">
-        <text x="0" y="32" stroke-width="0" text-anchor="middle" fill="{palette['dates']}" stroke="none" font-family='"Segoe UI", Ubuntu, sans-serif' font-weight="400" font-size="12px" font-style="normal" style="opacity: 0; animation: fadein 0.5s linear forwards 1.4s">
-          {longest_range}
-        </text>
-      </g>
-    </g>
-  </g>
-</svg>
-"""
+    type_ = Typesetter()
+    columns = (
+        ("TOTAL CONTRIBUTIONS", "display", f"{all_time_total:,}", palette["number"], total_range),
+        ("CURRENT STREAK", "serif", str(current_streak), palette["accent"], current_range),
+        ("LONGEST STREAK", "display", str(longest_streak), palette["number"], longest_range),
+    )
+    cell_w = CANVAS_W / len(columns)
+    parts = [panel(0, 0, CANVAS_W, STREAK_H, palette["panel"], palette["line"]), corner_tick(0, 0)]
+    for i, (label, face, value, color, date_range) in enumerate(columns):
+        x = i * cell_w
+        if i:
+            parts.append(f'<path d="M{round(x)}.5 0v{STREAK_H}" stroke="{palette["line"]}"/>')
+        parts.append(type_.text("label", label, x + MARGIN, 38, 11.5, palette["muted"], tracking=140))
+        parts.append(type_.text(face, value, x + MARGIN, 94, 56, color, tracking=-20))
+        parts.append(type_.text("label", date_range, x + MARGIN, 122, 13, palette["muted"]))
+    desc = (
+        f"{all_time_total:,} total contributions ({total_range}). Current streak {current_streak} days "
+        f"({current_range}). Longest streak {longest_streak} days ({longest_range})."
+    )
+    return svg_document(CANVAS_W, STREAK_H, "GitHub streak", desc, "\n".join([type_.defs(), *parts]))
+
+
+def write_svg(path: Path, markup: str) -> None:
+    """Write an SVG with LF endings so local and CI output match."""
+    path.write_text(markup, encoding="utf-8", newline="\n")
+    print(f"Generated {path} ({len(markup)} bytes)")
 
 
 def main() -> None:
@@ -695,28 +714,30 @@ def main() -> None:
         longest_range,
     ) = fetch_streak_stats(contributions, year_total)
 
-    city_svg = generate_svg(
-        year_total=year_total,
-        contributions=contributions,
-        all_time_total=all_time_total,
-        current_streak=current_streak,
-        longest_streak=longest_streak,
-    )
-    OUTPUT_PATH.write_text(city_svg, encoding="utf-8")
-    print(f"Generated {OUTPUT_PATH} ({len(city_svg)} bytes)")
-
-    for theme, out_path in (("dark", STREAK_DARK_PATH), ("light", STREAK_LIGHT_PATH)):
-        streak_svg = generate_streak_svg(
+    write_svg(HEADER_PATH, generate_header_svg())
+    write_svg(
+        OUTPUT_PATH,
+        generate_svg(
+            year_total=year_total,
+            contributions=contributions,
             all_time_total=all_time_total,
-            total_range=total_range,
             current_streak=current_streak,
-            current_range=current_range,
             longest_streak=longest_streak,
-            longest_range=longest_range,
-            theme=theme,
+        ),
+    )
+    for theme, out_path in (("dark", STREAK_DARK_PATH), ("light", STREAK_LIGHT_PATH)):
+        write_svg(
+            out_path,
+            generate_streak_svg(
+                all_time_total=all_time_total,
+                total_range=total_range,
+                current_streak=current_streak,
+                current_range=current_range,
+                longest_streak=longest_streak,
+                longest_range=longest_range,
+                theme=theme,
+            ),
         )
-        out_path.write_text(streak_svg, encoding="utf-8")
-        print(f"Generated {out_path} ({len(streak_svg)} bytes)")
 
 
 if __name__ == "__main__":

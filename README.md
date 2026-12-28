@@ -1,81 +1,80 @@
-<p align="center"><picture align="center"><img align="center" src = "https://github.com/7oSkaaa/7oSkaaa/blob/main/Images/about_me.gif?raw=true" width = 100px></picture></p>
-
-<h1 align="center" style="color: #FF7F00;">Hi 👋, I'm Amila Suranjith <img src = "https://media2.giphy.com/media/QssGEmpkyEOhBCb7e1/giphy.gif?cid=ecf05e47a0n3gi1bfqntqmob8g9aid1oyj2wr3ds3mg700bl&rid=giphy.gif" width = 24px> </h1>
-<h3 align="center" style="color: #FFA500;">A curious builder who loves turning ideas into working systems. I explore code, design processes, and constantly push myself to learn better, smarter ways to solve problems.</h3>
-
 <p align="center">
-  <img src="https://komarev.com/ghpvc/?username=amilasuranjith-dev&label=PROFILE+VIEWS&color=FF7F00&style=for-the-badge&v=2" alt="amilasuranjith-dev" />
+  <img src="https://github.com/7oSkaaa/7oSkaaa/blob/main/Images/about_me.gif?raw=true" alt="Animated hooded coder at a laptop" width="100" />
 </p>
 
----
-
-<h2 align="center" style="color: #FF7F00;">🚀 What I'm Up To</h2>
-
-- 💼 **Currently:** Software Engineer Intern at **Syigen (Pvt) Ltd** (since June 2026), building full stack and desktop applications.
-- 🔭 **Recently shipped:** **PayQ-POS v3.0.0** — an offline-first, multi-counter enterprise retail POS built with **Tauri v2 + Rust + React 19 + PostgreSQL**, featuring multi-batch FIFO/FEFO inventory, Sri Lankan VAT/SSCL & IRD invoicing, LAN TLS encryption, AES-256-GCM cloud backups, hardware-bound Ed25519 licensing, and 515+ automated tests.
-- 🌱 **Currently learning:** Solution engineering, scalable architecture patterns, and automation tooling.
-- 👯 **Looking to collaborate on:** Open source tools, workflow automation, and process tracking systems.
-- 🤝 **Looking for help with:** Turning early stage prototypes into production ready solutions.
-- 💬 **Ask me about:** Next.js + Supabase, Laravel, Django, Tauri/Rust desktop apps, Java, JS/TS, system design, or quick idea prototyping.
-- 📫 **How to reach me:** <a href="https://amilasuranjith.me" style="color: #FFA500;" target="_blank">amilasuranjith.me</a>
-- ⚡ **Fun fact:** My gaming alter-ego is "PSYCHO" and yes, I love it. 🎮
-
----
-
-<!-- 3D Contribution City -->
-<h2 align="center" style="color: #FF7F00;">🏙️ Contribution City</h2>
 <p align="center">
-  <a href="https://github.com/amilasuranjith-dev">
-    <img src="./assets/contribution-city.svg" alt="Amila Suranjith Contribution City" width="100%" />
+  <a href="https://amilasuranjith.me">
+    <img src="./assets/header.svg" alt="I'm Amila Suranjith. Full-stack and AI engineering, Panadura, Sri Lanka." width="100%" />
   </a>
 </p>
 
----
+<p align="center">
+  <a href="https://amilasuranjith.me">Portfolio</a> · <a href="https://www.linkedin.com/in/amila-suranjith-dev">LinkedIn</a> · <a href="mailto:amilasuranjith.dev@gmail.com">Email</a>
+</p>
 
-<!--Stats--> 
+I take software from an open question to a shipped product: study the market, find what existing tools miss, plan the structure, then build and release it.
+
+Before software I spent nearly seven years in manufacturing operations, then completed a Diploma in Software Engineering at iCET. I still start with how the business actually runs.
+
+**Next:** associate software engineering or AI engineering, on a team that cares about the problem as much as the code.
+
+### How I work
+
+Posify POS, one of the projects below, shows the full cycle:
+
+<table>
+  <tr>
+    <td><b>Market&nbsp;study</b></td>
+    <td>Compared ten existing POS platforms before writing any code.</td>
+  </tr>
+  <tr>
+    <td><b>Product&nbsp;gap</b></td>
+    <td>Enterprise tools cost too much for small shops. Cheaper ones had no batch tracking or demand forecasting.</td>
+  </tr>
+  <tr>
+    <td><b>Structure</b></td>
+    <td>Agreed the requirements and data model, then chose a desktop architecture light enough for a shop counter.</td>
+  </tr>
+  <tr>
+    <td><b>Delivery</b></td>
+    <td>Built it, reviewed it, ran 153 test cases and a security pass, and fixed what they found.</td>
+  </tr>
+</table>
+
+### Syigen (Pvt) Ltd
+
+Software Engineer Intern, June to 1 December 2026. I led three projects:
+
+- **Posify POS:** a desktop point of sale for small retailers, built by a team of five, with batch-level stock and AI demand forecasting. Tauri, Rust, React, PostgreSQL, Gemini.
+- **Blog Next:** a publishing platform with five user roles and three paid plans, built by a team of eight in ten working days. I also wrote the Stripe billing and secured the article APIs. Next.js, Supabase, Stripe.
+- **Distribution Mobile App:** a field team's app for invoices, payments and stock, on top of existing company APIs. I also built sign-in and role-based access, and reviewed every pull request. Flutter, Dart, REST.
+
+That code is private. The [case studies](https://amilasuranjith.me/projects) explain the decisions behind it.
+
+### Public repositories
+
+- **[Luminex Optimizer](https://github.com/amilasuranjith-dev/luminex-optimizer):** system monitoring, network diagnostics, developer cleanup and AI tools in one Windows app, with a review step before anything is removed. Rust, Tauri, React, SQLite.
+- **[ReportIt](https://github.com/amilasuranjith-dev/ReportIt-app-laravel):** residents pin a broken street light or damaged road on a map, and the local authority tracks it until it is resolved. Laravel, Livewire, MySQL.
+- **[TechBlog](https://github.com/amilasuranjith-dev/blog-app):** a blog with paid articles, where Stripe webhooks keep reader access in step with billing. Next.js, Supabase, Stripe. [Live](https://blog-app-three-lime-68.vercel.app).
+- **[ProxyMaze](https://github.com/amilasuranjith-dev/proxymaze26):** watches a pool of proxies and alerts Slack, Discord or a webhook when a fifth of them are down. Java, Spring Boot.
+- **Restaurant ERP** ([frontend](https://github.com/iCET-Computer-Engineering-Technology/codexa-t2-restaurant-erp-frontend), [backend](https://github.com/iCET-Computer-Engineering-Technology/codexa-t2-restaurant-erp-backend)): a group project where I built orders, payments and receipts. Angular, Spring Boot, MySQL.
+
+Also shipped: **PayQ-POS**, a private offline-first POS for multi-counter retail with Sri Lankan tax invoicing and 515+ automated tests, and [Lumière](https://lumire-jewellery.vercel.app), a jewellery storefront with reseller tracking.
+
+<br />
+
+<p align="center">
+  <a href="https://github.com/amilasuranjith-dev">
+    <img src="./assets/contribution-city.svg" alt="3D isometric city of Amila Suranjith's GitHub contributions over the last 365 days, with activity and streak totals" width="100%" />
+  </a>
+</p>
+
 <p align="center">
   <a href="https://github.com/amilasuranjith-dev">
     <picture>
       <source media="(prefers-color-scheme: dark)" srcset="./assets/streak-dark.svg" />
       <source media="(prefers-color-scheme: light)" srcset="./assets/streak-light.svg" />
-      <img src="./assets/streak-light.svg" alt="GitHub Streak" />
+      <img src="./assets/streak-dark.svg" alt="GitHub totals: all contributions, current streak and longest streak" width="100%" />
     </picture>
   </a>
 </p>
-
----
-
-<!--Contact--> 
-<h2 align="center" style="color: #FF7F00;">🌐 Connect with Me</h2>
-<p align="center">
-  <a href="https://linkedin.com/in/amila suranjith" target="blank" **style="text-decoration: none;"**><img align="center" src="https://img.icons8.com/color/48/000000/linkedin.png" alt="amila suranjith" height="30" width="30" /></a>
-  <a href="https://fb.com/amila suranjith" target="blank" **style="text-decoration: none;"**><img align="center" src="https://img.icons8.com/fluency/48/000000/facebook-new.png" alt="amila suranjith" height="30" width="30" /></a>
-  <a href="https://instagram.com/amila_suranjith" target="blank" **style="text-decoration: none;"**><img align="center" src="https://img.icons8.com/fluency/48/000000/instagram-new.png" alt="amila_suranjith" height="30" width="30" /></a>
-</p>
-
----
-
-<!--Languages and Tools Section-->     
-<h2 align="center" style="color: #FF7F00;" >🛠️ Languages and Tools</h2>  
-<p align="center">
-<img width="500px"  src="https://skillicons.dev/icons?i=java,js,ts,py,html,css,react,nextjs,angular,nodejs,spring,laravel,django,rust,tauri,supabase,postgres,mysql,mongo,git,vscode,postman,tailwind,figma,ai,ps,discord&perline=9"  />
-</p>
-
----
-<!-- Currently Learning / WakaTime (optional placeholder) -->
-<h2 align="center">⚡ Currently Focusing On</h2>
-<p align="center">
-  <img src="https://img.shields.io/badge/Solution%20Engineering-FF7F00?style=for-the-badge&logo=target&logoColor=white"/>
-  <img src="https://img.shields.io/badge/System%20Design-FFA500?style=for-the-badge&logo=diagram&logoColor=white"/>
-  <img src="https://img.shields.io/badge/Scalable%20Architecture-FF6B00?style=for-the-badge&logo=serverless&logoColor=white"/>
-  <img src="https://img.shields.io/badge/Automation%20Tools-FF8C00?style=for-the-badge&logo=githubactions&logoColor=white"/>
-</p>
-
----
-
-<!-- Web UI Footer (Matching amilasuranjith.me) -->
-<div align="center">
-  <kbd style="background: #050508; color: #ff6b00; padding: 6px 16px; border-radius: 20px; border: 1px solid rgba(255,107,0,0.3); font-size: 12px;">
-    🟠 Designed & Engineered in Sri Lanka &bull; © 2026 Amila Suranjith
-  </kbd>
-</div>

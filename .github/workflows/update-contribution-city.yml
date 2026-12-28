@@ -12,7 +12,7 @@ on:
       - main
       - dev
     paths:
-      - 'scripts/generate_contribution_city.py'
+      - 'scripts/**'
       - '.github/workflows/update-contribution-city.yml'
 
 permissions:
@@ -37,7 +37,7 @@ jobs:
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add assets/contribution-city.svg assets/streak-dark.svg assets/streak-light.svg
+          git add assets/header.svg assets/contribution-city.svg assets/streak-dark.svg assets/streak-light.svg
           if ! git diff --cached --quiet; then
             git commit -m "chore(profile): update 3D contribution city and streak SVGs"
             git pull --rebase origin "${{ github.ref_name }}"
