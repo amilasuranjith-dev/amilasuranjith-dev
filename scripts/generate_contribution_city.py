@@ -1,4 +1,4 @@
-"""Generate the self-hosted profile SVGs: header, 3D contribution city and streak strip.
+"""Generate the self-hosted profile SVGs: coder mark, header and 3D contribution city.
 
 Standard library only. GitHub renders README SVGs through <img>, where web fonts never load,
 so every string is drawn from the glyph outlines in type_outlines.json instead of <text>.
@@ -25,10 +25,9 @@ STREAK_SVG_URL = (
 )
 OUTLINES_PATH = Path(__file__).resolve().parent / "type_outlines.json"
 ASSETS_DIR = Path(__file__).resolve().parent.parent / "assets"
+MARK_PATH = ASSETS_DIR / "coder-mark.svg"
 HEADER_PATH = ASSETS_DIR / "header.svg"
 OUTPUT_PATH = ASSETS_DIR / "contribution-city.svg"
-STREAK_DARK_PATH = ASSETS_DIR / "streak-dark.svg"
-STREAK_LIGHT_PATH = ASSETS_DIR / "streak-light.svg"
 
 # Design tokens taken from amilasuranjith.me
 SURFACE = "#050508"
@@ -38,17 +37,6 @@ CONTOUR = "#1b1b1f"
 ACCENT = "#ff6b00"
 CREAM = "#eae0cc"
 MUTED = "#9ca3af"
-
-STREAK_THEMES = {
-    "dark": {"panel": PANEL, "line": HAIRLINE, "number": CREAM, "accent": ACCENT, "muted": MUTED},
-    "light": {
-        "panel": "#ffffff",
-        "line": "#d9d9de",
-        "number": SURFACE,
-        "accent": "#e05c00",
-        "muted": "#52525b",
-    },
-}
 
 # One-hue orange ramp as (top, left, right) faces per intensity tier; tier 0 is the empty day
 TIER_FACES = (
@@ -60,10 +48,10 @@ TIER_FACES = (
 )
 
 # Canvas layout
+MARK_SIZE = 96
 CANVAS_W = 860
 HEADER_H = 300
 CITY_H = 616
-STREAK_H = 148
 MARGIN = 24
 CITY_SCALE = 1.3
 CITY_X = 56.4
@@ -273,77 +261,31 @@ def fetch_contributions() -> tuple[int, list[dict]]:
     return year_total, contributions
 
 
-def format_streak_range(start_iso: str, end_iso: str) -> str:
-    """Format a streak date range matching M j[, Y] style (omitting year if same as current year)."""
-    start_d = dt.date.fromisoformat(start_iso)
-    end_d = dt.date.fromisoformat(end_iso)
-    cur_year = end_d.year
-
-    def fmt(d: dt.date) -> str:
-        base = d.strftime("%b %d").replace(" 0", " ")
-        return f"{base}, {d.year}" if d.year != cur_year else base
-
-    return fmt(start_d) if start_d == end_d else f"{fmt(start_d)} - {fmt(end_d)}"
-
-
-def compute_streaks_from_calendar(contributions: list[dict]) -> tuple[int, str, int, str]:
-    """Compute current and longest streak lengths and date ranges from ordered calendar entries."""
-    longest = 0
-    longest_start = contributions[0]["date"]
-    longest_end = contributions[0]["date"]
-
-    running = 0
-    run_start = ""
+def compute_streaks_from_calendar(contributions: list[dict]) -> tuple[int, int]:
+    """Compute current and longest streak lengths from ordered calendar entries."""
+    longest = running = 0
     for day in contributions:
-        if int(day.get("count", 0)) > 0:
-            if running == 0:
-                run_start = day["date"]
-            running += 1
-            if running >= longest:
-                longest = running
-                longest_start = run_start
-                longest_end = day["date"]
-        else:
-            running = 0
+        running = running + 1 if int(day.get("count", 0)) > 0 else 0
+        longest = max(longest, running)
 
+    # Today may still be empty without breaking the current streak
+    days = contributions[:-1] if int(contributions[-1].get("count", 0)) == 0 else contributions
     current = 0
-    idx = len(contributions) - 1
-    if idx >= 0 and int(contributions[idx].get("count", 0)) == 0:
-        idx -= 1
-    cur_end = contributions[idx]["date"] if idx >= 0 else contributions[-1]["date"]
-    cur_start = cur_end
-    while idx >= 0 and int(contributions[idx].get("count", 0)) > 0:
-        cur_start = contributions[idx]["date"]
+    for day in reversed(days):
+        if int(day.get("count", 0)) == 0:
+            break
         current += 1
-        idx -= 1
-
-    longest_range = format_streak_range(longest_start, longest_end) if longest > 0 else "N/A"
-    current_range = format_streak_range(cur_start, cur_end) if current > 0 else "N/A"
-    return current, current_range, longest, longest_range
+    return current, longest
 
 
-def fetch_streak_stats(
-    contributions: list[dict], year_total: int
-) -> tuple[int, str, int, str, int, str]:
+def fetch_streak_stats(contributions: list[dict], year_total: int) -> tuple[int, int, int]:
     """Fetch all-time total, current streak, and longest streak, cross-checked against calendar."""
-    cal_current, cal_cur_range, cal_longest, cal_long_range = compute_streaks_from_calendar(contributions)
-    first_d = dt.date.fromisoformat(contributions[0]["date"])
-    best_total = year_total
-    best_total_range = f"{first_d.strftime('%b %d').replace(' 0', ' ')}, {first_d.year} - Present"
-    best_current = cal_current
-    best_cur_range = cal_cur_range
-    best_longest = cal_longest
-    best_long_range = cal_long_range
-
-    num_patterns = {
+    cal_current, cal_longest = compute_streaks_from_calendar(contributions)
+    best_total, best_current, best_longest = year_total, cal_current, cal_longest
+    patterns = {
         "total": r"Total Contributions big number.*?>\s*([0-9,]+)\s*</text>",
         "current": r"Current Streak big number.*?>\s*([0-9,]+)\s*</text>",
         "longest": r"Longest Streak big number.*?>\s*([0-9,]+)\s*</text>",
-    }
-    range_patterns = {
-        "total_range": r"Total Contributions range.*?>\s*([^<]+?)\s*</text>",
-        "current_range": r"Current Streak range.*?>\s*([^<]+?)\s*</text>",
-        "longest_range": r"Longest Streak range.*?>\s*([^<]+?)\s*</text>",
     }
 
     for attempt in range(3):
@@ -351,42 +293,21 @@ def fetch_streak_stats(
             url = f"{STREAK_SVG_URL}&_cb={int(time.time())}-{attempt}"
             svg_text = fetch_text(url, timeout=15)
             numbers: dict[str, int] = {}
-            ranges: dict[str, str] = {}
-            for key, pattern in num_patterns.items():
+            for key, pattern in patterns.items():
                 match = re.search(pattern, svg_text, re.DOTALL)
                 if match:
                     numbers[key] = int(match.group(1).replace(",", ""))
-            for key, pattern in range_patterns.items():
-                match = re.search(pattern, svg_text, re.DOTALL)
-                if match:
-                    ranges[key] = match.group(1).strip()
 
             if len(numbers) == 3:
-                if numbers["total"] > best_total:
-                    best_total = numbers["total"]
-                    if "total_range" in ranges:
-                        best_total_range = ranges["total_range"]
-                if numbers["current"] > best_current:
-                    best_current = numbers["current"]
-                    if "current_range" in ranges:
-                        best_cur_range = ranges["current_range"]
-                if numbers["longest"] > best_longest:
-                    best_longest = numbers["longest"]
-                    if "longest_range" in ranges:
-                        best_long_range = ranges["longest_range"]
+                best_total = max(best_total, numbers["total"])
+                best_current = max(best_current, numbers["current"])
+                best_longest = max(best_longest, numbers["longest"])
                 if numbers["current"] >= cal_current and numbers["total"] >= year_total:
                     break
         except (urllib.error.URLError, TimeoutError, ValueError):
             continue
 
-    return (
-        best_total,
-        best_total_range,
-        best_current,
-        best_cur_range,
-        best_longest,
-        best_long_range,
-    )
+    return best_total, best_current, best_longest
 
 
 def format_short_date(iso_date: str) -> str:
@@ -507,6 +428,32 @@ def build_cubes_svg(contributions: list[dict], max_count: int) -> tuple[str, tup
     return "".join(cubes_markup), (top_pt, right_pt, bottom_pt, left_pt)
 
 
+def generate_mark_svg() -> str:
+    """Render the hooded coder mark: straight line work on the same tile as the header."""
+    size = MARK_SIZE
+    figure = "".join(
+        (
+            # Shoulders, hood, face opening and glasses, drawn back to front
+            f'<path d="M12 80V70L31 58H65L84 70V80" fill="{PANEL}" stroke="{CREAM}"/>',
+            f'<path d="M48 13L65 25L70 45L64 60H32L26 45L31 25Z" fill="{PANEL}" stroke="{CREAM}"/>',
+            f'<path d="M48 24L59 32L62 45L57 60H39L34 45L37 32Z" fill="{SURFACE}" stroke="{CREAM}"/>',
+            f'<path d="M39 40H46V46H39ZM50 40H57V46H50ZM46 42H50" fill="none" stroke="{ACCENT}" stroke-width="2"/>',
+            # Laptop with a prompt on the lid, then the desk line
+            f'<path d="M28 80V57H68V80" fill="{SURFACE}" stroke="{CREAM}"/>',
+            f'<path d="M41 64L46 69L41 74M49 74H56" fill="none" stroke="{ACCENT}"/>',
+            f'<path d="M8 81H88" stroke="{CREAM}"/>',
+        )
+    )
+    body = "\n".join(
+        (
+            panel(0, 0, size, size, SURFACE),
+            corner_tick(0, 0, 12),
+            f'<g stroke-width="2.4">{figure}</g>',
+        )
+    )
+    return svg_document(size, size, "Coder", "Line drawing of a hooded coder with glasses at a laptop.", body)
+
+
 def generate_header_svg() -> str:
     """Render the profile title banner."""
     type_ = Typesetter()
@@ -514,7 +461,7 @@ def generate_header_svg() -> str:
     text = "".join(
         (
             type_.text(
-                "label", "FULL-STACK & AI ENGINEERING — PANADURA, SRI LANKA", center, 62, 12.5, MUTED, "middle", 200
+                "label", "FULL STACK & AI ENGINEERING · PANADURA, SRI LANKA", center, 62, 12.5, MUTED, "middle", 200
             ),
             type_.text("display", "I’M AMILA", center, 157, 104, CREAM, "middle", -28),
             type_.text("serif", "SURANJITH", center, 245, 106, ACCENT, "middle", -4),
@@ -532,7 +479,7 @@ def generate_header_svg() -> str:
         )
     )
     return svg_document(
-        CANVAS_W, HEADER_H, "I'm Amila Suranjith", "Full-stack and AI engineering. Panadura, Sri Lanka.", body
+        CANVAS_W, HEADER_H, "I'm Amila Suranjith", "Full stack and AI engineering. Panadura, Sri Lanka.", body
     )
 
 
@@ -556,7 +503,7 @@ def generate_svg(
     busiest_date = format_short_date(busiest_day["date"])
 
     window_label = (
-        f"{format_short_year_date(contributions[0]['date'])} – {format_short_year_date(contributions[-1]['date'])}"
+        f"{format_short_year_date(contributions[0]['date'])} to {format_short_year_date(contributions[-1]['date'])}"
     )
     updated_stamp = dt.datetime.now(dt.timezone(dt.timedelta(hours=5, minutes=30))).strftime("%b %d, %Y")
 
@@ -663,39 +610,6 @@ def generate_svg(
     return svg_document(CANVAS_W, CITY_H, "Amila Suranjith's contribution city", desc, body)
 
 
-def generate_streak_svg(
-    all_time_total: int,
-    total_range: str,
-    current_streak: int,
-    current_range: str,
-    longest_streak: int,
-    longest_range: str,
-    theme: str = "dark",
-) -> str:
-    """Render the three-cell streak strip for the chosen theme."""
-    palette = STREAK_THEMES[theme]
-    type_ = Typesetter()
-    columns = (
-        ("TOTAL CONTRIBUTIONS", "display", f"{all_time_total:,}", palette["number"], total_range),
-        ("CURRENT STREAK", "serif", str(current_streak), palette["accent"], current_range),
-        ("LONGEST STREAK", "display", str(longest_streak), palette["number"], longest_range),
-    )
-    cell_w = CANVAS_W / len(columns)
-    parts = [panel(0, 0, CANVAS_W, STREAK_H, palette["panel"], palette["line"]), corner_tick(0, 0)]
-    for i, (label, face, value, color, date_range) in enumerate(columns):
-        x = i * cell_w
-        if i:
-            parts.append(f'<path d="M{round(x)}.5 0v{STREAK_H}" stroke="{palette["line"]}"/>')
-        parts.append(type_.text("label", label, x + MARGIN, 38, 11.5, palette["muted"], tracking=140))
-        parts.append(type_.text(face, value, x + MARGIN, 94, 56, color, tracking=-20))
-        parts.append(type_.text("label", date_range, x + MARGIN, 122, 13, palette["muted"]))
-    desc = (
-        f"{all_time_total:,} total contributions ({total_range}). Current streak {current_streak} days "
-        f"({current_range}). Longest streak {longest_streak} days ({longest_range})."
-    )
-    return svg_document(CANVAS_W, STREAK_H, "GitHub streak", desc, "\n".join([type_.defs(), *parts]))
-
-
 def write_svg(path: Path, markup: str) -> None:
     """Write an SVG with LF endings so local and CI output match."""
     path.write_text(markup, encoding="utf-8", newline="\n")
@@ -705,15 +619,9 @@ def write_svg(path: Path, markup: str) -> None:
 def main() -> None:
     ASSETS_DIR.mkdir(parents=True, exist_ok=True)
     year_total, contributions = fetch_contributions()
-    (
-        all_time_total,
-        total_range,
-        current_streak,
-        current_range,
-        longest_streak,
-        longest_range,
-    ) = fetch_streak_stats(contributions, year_total)
+    all_time_total, current_streak, longest_streak = fetch_streak_stats(contributions, year_total)
 
+    write_svg(MARK_PATH, generate_mark_svg())
     write_svg(HEADER_PATH, generate_header_svg())
     write_svg(
         OUTPUT_PATH,
@@ -725,19 +633,6 @@ def main() -> None:
             longest_streak=longest_streak,
         ),
     )
-    for theme, out_path in (("dark", STREAK_DARK_PATH), ("light", STREAK_LIGHT_PATH)):
-        write_svg(
-            out_path,
-            generate_streak_svg(
-                all_time_total=all_time_total,
-                total_range=total_range,
-                current_streak=current_streak,
-                current_range=current_range,
-                longest_streak=longest_streak,
-                longest_range=longest_range,
-                theme=theme,
-            ),
-        )
 
 
 if __name__ == "__main__":
