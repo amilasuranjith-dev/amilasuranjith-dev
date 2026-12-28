@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="./assets/coder-mark.svg" alt="Line drawing of a hooded coder with glasses at a laptop" width="84" />
+  <img src="https://github.com/7oSkaaa/7oSkaaa/blob/main/Images/about_me.gif?raw=true" alt="Animated hooded coder at a laptop" width="100" />
 </p>
 
 <p align="center">

@@ -1,8 +1,0 @@
-<?xml version="1.0" encoding="UTF-8"?>
-<svg xmlns="http://www.w3.org/2000/svg" width="96" height="96" viewBox="0 0 96 96" role="img" aria-labelledby="title desc">
-<title id="title">Coder</title>
-<desc id="desc">Line drawing of a hooded coder with glasses at a laptop.</desc>
-<rect x="0.5" y="0.5" width="95" height="95" fill="#050508" stroke="#22232a"/>
-<path d="M1 12V1H12" fill="none" stroke="#ff6b00" stroke-width="2"/>
-<g stroke-width="2.4"><path d="M12 80V70L31 58H65L84 70V80" fill="#08090d" stroke="#eae0cc"/><path d="M48 13L65 25L70 45L64 60H32L26 45L31 25Z" fill="#08090d" stroke="#eae0cc"/><path d="M48 24L59 32L62 45L57 60H39L34 45L37 32Z" fill="#050508" stroke="#eae0cc"/><path d="M39 40H46V46H39ZM50 40H57V46H50ZM46 42H50" fill="none" stroke="#ff6b00" stroke-width="2"/><path d="M28 80V57H68V80" fill="#050508" stroke="#eae0cc"/><path d="M41 64L46 69L41 74M49 74H56" fill="none" stroke="#ff6b00"/><path d="M8 81H88" stroke="#eae0cc"/></g>
-</svg>

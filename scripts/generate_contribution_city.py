@@ -1,4 +1,4 @@
-"""Generate the self-hosted profile SVGs: coder mark, header and 3D contribution city.
+"""Generate the self-hosted profile SVGs: header and 3D contribution city.
 
 Standard library only. GitHub renders README SVGs through <img>, where web fonts never load,
 so every string is drawn from the glyph outlines in type_outlines.json instead of <text>.
@@ -25,7 +25,6 @@ STREAK_SVG_URL = (
 )
 OUTLINES_PATH = Path(__file__).resolve().parent / "type_outlines.json"
 ASSETS_DIR = Path(__file__).resolve().parent.parent / "assets"
-MARK_PATH = ASSETS_DIR / "coder-mark.svg"
 HEADER_PATH = ASSETS_DIR / "header.svg"
 OUTPUT_PATH = ASSETS_DIR / "contribution-city.svg"
 
@@ -48,7 +47,6 @@ TIER_FACES = (
 )
 
 # Canvas layout
-MARK_SIZE = 96
 CANVAS_W = 860
 HEADER_H = 300
 CITY_H = 616
@@ -428,32 +426,6 @@ def build_cubes_svg(contributions: list[dict], max_count: int) -> tuple[str, tup
     return "".join(cubes_markup), (top_pt, right_pt, bottom_pt, left_pt)
 
 
-def generate_mark_svg() -> str:
-    """Render the hooded coder mark: straight line work on the same tile as the header."""
-    size = MARK_SIZE
-    figure = "".join(
-        (
-            # Shoulders, hood, face opening and glasses, drawn back to front
-            f'<path d="M12 80V70L31 58H65L84 70V80" fill="{PANEL}" stroke="{CREAM}"/>',
-            f'<path d="M48 13L65 25L70 45L64 60H32L26 45L31 25Z" fill="{PANEL}" stroke="{CREAM}"/>',
-            f'<path d="M48 24L59 32L62 45L57 60H39L34 45L37 32Z" fill="{SURFACE}" stroke="{CREAM}"/>',
-            f'<path d="M39 40H46V46H39ZM50 40H57V46H50ZM46 42H50" fill="none" stroke="{ACCENT}" stroke-width="2"/>',
-            # Laptop with a prompt on the lid, then the desk line
-            f'<path d="M28 80V57H68V80" fill="{SURFACE}" stroke="{CREAM}"/>',
-            f'<path d="M41 64L46 69L41 74M49 74H56" fill="none" stroke="{ACCENT}"/>',
-            f'<path d="M8 81H88" stroke="{CREAM}"/>',
-        )
-    )
-    body = "\n".join(
-        (
-            panel(0, 0, size, size, SURFACE),
-            corner_tick(0, 0, 12),
-            f'<g stroke-width="2.4">{figure}</g>',
-        )
-    )
-    return svg_document(size, size, "Coder", "Line drawing of a hooded coder with glasses at a laptop.", body)
-
-
 def generate_header_svg() -> str:
     """Render the profile title banner."""
     type_ = Typesetter()
@@ -621,7 +593,6 @@ def main() -> None:
     year_total, contributions = fetch_contributions()
     all_time_total, current_streak, longest_streak = fetch_streak_stats(contributions, year_total)
 
-    write_svg(MARK_PATH, generate_mark_svg())
     write_svg(HEADER_PATH, generate_header_svg())
     write_svg(
         OUTPUT_PATH,
