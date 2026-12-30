@@ -18,6 +18,8 @@ That habit comes from nearly seven years in manufacturing operations, followed b
 
 **Next:** Associate Software Engineer or AI Engineer, on a team building production systems.
 
+---
+
 ### How I work
 
 **Plan:** market research, gap analysis and a written architecture come before implementation.
@@ -25,6 +27,8 @@ That habit comes from nearly seven years in manufacturing operations, followed b
 **Build:** AI coding agents speed up implementation, test suites and security reviews, from 153 QA cases on one POS system to 515+ automated tests on another. Architecture, tradeoffs and code review stay with me.
 
 **Ship:** AI features go in only where they do real work, like Gemini demand forecasting in Posify POS and content drafting in Luminex Optimizer.
+
+---
 
 ### Syigen (Pvt) Ltd
 
@@ -37,6 +41,8 @@ Software Engineer Intern, June to December 2026. Led three projects:
 **Blog Next:** a publishing platform with five user roles and three paid plans, delivered by a team of eight in ten working days, where I scoped the MVP and built the Stripe billing. Next.js, Supabase, Stripe.
 
 That code is private. The [case studies](https://amilasuranjith.me/projects) explain the decisions behind it.
+
+---
 
 ### Public repositories
 
