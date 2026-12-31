@@ -46,6 +46,8 @@ That code is private. The [case studies](https://amilasuranjith.me/projects) exp
 
 ### Public repositories
 
+**[SwitchGate](https://github.com/amilasuranjith-dev/switchgate):** local API key router, four-counter token tracker and zero-restart switchboard for Claude Code CLI and OpenCode, running in ~2 MB private RAM. Rust, Axum, SQLite.
+
 **[Luminex Optimizer](https://github.com/amilasuranjith-dev/luminex-optimizer):** system monitoring, network diagnostics, developer cleanup and AI tools in one Windows app, with a review step before anything is removed. Rust, Tauri, React, SQLite.
 
 **[ReportIt](https://github.com/amilasuranjith-dev/ReportIt-app-laravel):** residents pin a broken street light or damaged road on a map, and the local authority tracks it until it is resolved. Laravel, Livewire, MySQL.
